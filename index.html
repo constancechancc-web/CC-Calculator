@@ -101,6 +101,19 @@ label.f small { font-weight: 500; color: var(--text-3); }
 .btn { font: 600 14px var(--font); border-radius: 999px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--brand); background: var(--brand); color: var(--on-brand); }
 .btn.ghost { background: var(--card); color: var(--brand-ink); border-color: var(--line); }
 .btn:disabled { opacity: .55; cursor: progress; }
+/* Home loan: principal vs interest bar and yearly schedule */
+.split { display: flex; height: 26px; border-radius: 8px; overflow: hidden; margin: 10px 0 2px; font: 700 12.5px var(--font); font-variant-numeric: tabular-nums; }
+.split span { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+.split .p { background: var(--brand-ink); color: var(--on-brand); }
+.split .i { background: #cfc6f2; color: var(--brand-ink); }
+.sched { border-top: 1px solid var(--line); padding: 12px 20px 16px; }
+.sched summary { font: 600 14px var(--font); color: var(--brand-ink); cursor: pointer; padding: 4px 0; }
+.sched .hint { margin: 8px 0; }
+.tbl-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.tbl { width: 100%; border-collapse: collapse; font: 500 13.5px var(--font); font-variant-numeric: tabular-nums; }
+.tbl th { position: sticky; top: 0; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; text-align: right; padding: 8px 10px; }
+.tbl td { text-align: right; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
 .toast { font-size: 13px; color: var(--brand-ink); align-self: center; }
 textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 @media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } .slip-body, .slip-head, .actions { padding-left: 14px; padding-right: 14px; } }
@@ -113,7 +126,7 @@ textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); colo
   <header class="top">
     <div>
       <h1>Property Calculator</h1>
-      <p class="sub">Sale, purchase, rental, RPGT and investment calculations using the legal fee, valuation and tenancy tables from Calculation.xlsx.</p>
+      <p class="sub">Sale, purchase, rental, RPGT, investment and home loan calculations using the legal fee, valuation and tenancy tables from Calculation.xlsx.</p>
     </div>
     <div class="tabs" role="tablist" aria-label="Quotation type">
       <button role="tab" id="tab-sale" aria-selected="true" data-tab="sale">Sale / Purchase</button>
@@ -121,6 +134,7 @@ textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); colo
       <button role="tab" id="tab-stamp" aria-selected="false" data-tab="stamp">Tenancy Stamp Duty</button>
       <button role="tab" id="tab-rpgt" aria-selected="false" data-tab="rpgt">RPGT</button>
       <button role="tab" id="tab-yield" aria-selected="false" data-tab="yield">Investment</button>
+      <button role="tab" id="tab-loan" aria-selected="false" data-tab="loan">Home Loan</button>
     </div>
   </header>
 
@@ -360,6 +374,47 @@ textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); colo
         <button class="btn ghost" type="button" id="jpgYield" hidden>Download JPG</button>
         <span class="toast" id="yieldToast" role="status"></span>
       </div>
+    </div>
+  </section>
+
+  <!-- HOME LOAN -->
+  <section id="view-loan" class="grid" hidden>
+    <form class="panel" id="loanForm" autocomplete="off">
+      <h2>Home loan</h2>
+      <div class="fieldset">
+        <label class="f">Loan amount<div class="inp"><span>RM</span><input id="h-loan" class="money" inputmode="decimal" value="400,000"></div></label>
+        <div class="row2">
+          <label class="f">Interest rate<div class="inp"><input id="h-rate" inputmode="decimal" value="4"><span>% p.a.</span></div></label>
+          <label class="f">Loan tenure<div class="inp"><input id="h-tenure" inputmode="decimal" value="35"><span>yrs</span></div></label>
+        </div>
+      </div>
+      <h2>Extra repayment</h2>
+      <div class="fieldset">
+        <label class="f">Extra every month <small>optional</small><div class="inp"><span>RM</span><input id="h-extra" class="money" inputmode="decimal" value=""></div></label>
+        <div class="row2">
+          <label class="f">One-time lump sum <small>optional</small><div class="inp"><span>RM</span><input id="h-lump" class="money" inputmode="decimal" value=""></div></label>
+          <label class="f">Paid at start of<div class="inp"><span>Year</span><input id="h-lumpyear" inputmode="numeric" value="1"></div></label>
+        </div>
+        <p class="hint">Extra payments go straight to principal. The monthly installment stays the same, so the loan ends earlier and you pay less interest.</p>
+      </div>
+    </form>
+
+    <div class="slip" aria-live="polite">
+      <div class="slip-paper" id="loanPaper">
+        <div class="slip-band"></div>
+        <div class="slip-head"><div class="row"><h3>Home Loan Repayment</h3><div class="meta" id="loanMeta"></div></div></div>
+        <div class="slip-body" id="loanBody"></div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="copyLoanEn">Copy (English)</button>
+        <button class="btn" type="button" id="copyLoanZh">Copy (Chinese)</button>
+        <button class="btn ghost" type="button" id="jpgLoan" hidden>Download JPG</button>
+        <span class="toast" id="loanToast" role="status"></span>
+      </div>
+      <details class="sched" id="loanSched">
+        <summary>Yearly repayment schedule</summary>
+        <div id="loanSchedBody"></div>
+      </details>
     </div>
   </section>
 </div>
@@ -886,6 +941,113 @@ function calcYield() {
     warnZh ? "注：" + warnZh : null, "", footZh].filter(x => x !== null).join("\n");
 }
 
+/* ---------- HOME LOAN ---------- */
+let loanText = { en: "", zh: "" };
+
+// Month-by-month repayment. Extra payments reduce principal; the installment stays the same.
+function amortize(loan, r, pay, extra, lump, lumpMonth) {
+  let bal = loan, m = 0, interestTotal = 0;
+  const years = [];
+  while (bal > 0.005 && m < 1200) {
+    const y = Math.floor(m / 12);
+    if (!years[y]) years[y] = { principal: 0, interest: 0, balance: 0 };
+    if (lump && m === lumpMonth) { const l = Math.min(lump, bal); bal -= l; years[y].principal += l; years[y].balance = Math.max(0, bal); }
+    if (bal <= 0.005) break;
+    const interest = bal * r;
+    const principal = Math.min(bal, pay + extra - interest);
+    if (principal <= 0) return null; // installment does not cover interest
+    bal -= principal;
+    interestTotal += interest;
+    years[y].principal += principal; years[y].interest += interest; years[y].balance = Math.max(0, bal);
+    m++;
+  }
+  return { months: m, interest: interestTotal, years };
+}
+const ym = (m, zh) => { const y = Math.floor(m / 12), mm = m % 12; return zh ? `${y}年${mm ? mm + "个月" : ""}` : `${y} yr${mm ? " " + mm + " mth" : ""}`; };
+
+function splitBar(p, i, label) {
+  const tot = p + i, pp = tot ? Math.round(p / tot * 100) : 0, ip = 100 - pp;
+  const seg = (cls, word, pct) => `<span class="${cls}" style="width:${pct}%">${pct >= 24 ? word + " " + pct + "%" : pct >= 9 ? pct + "%" : ""}</span>`;
+  return `<div class="split" role="img" aria-label="${esc(label)}: principal ${pp}%, interest ${ip}%">${seg("p", "Principal", pp)}${seg("i", "Interest", ip)}</div>`;
+}
+
+function calcLoan() {
+  const loan = num("h-loan"), rate = num("h-rate"), tenure = num("h-tenure");
+  const extra = num("h-extra"), lump = num("h-lump");
+  const lumpYear = Math.max(1, Math.round(num("h-lumpyear")) || 1);
+  const r = rate / 100 / 12, n = Math.round(tenure * 12);
+  const pay = !loan || !n ? 0 : r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n;
+  const firstInt = loan * r, firstPrin = pay - firstInt;
+  const base = pay ? amortize(loan, r, pay, 0, 0, 0) : null;
+  const totalInt = base ? base.interest : 0;
+  const hasExtra = pay > 0 && (extra > 0 || lump > 0);
+  const plan = hasExtra ? amortize(loan, r, pay, extra, lump, (lumpYear - 1) * 12) : base;
+
+  const top = [
+    { en: "Loan Amount", zh: "贷款数目", amount: loan },
+    { en: "Interest Rate", zh: "利率", text: `${+rate.toFixed(2)}% p.a.`, textZh: `每年 ${+rate.toFixed(2)}%` },
+    { en: "Loan Tenure", zh: "贷款年限", text: `${+tenure.toFixed(1)} years`, textZh: `${+tenure.toFixed(1)} 年` },
+  ];
+  const first = [
+    { en: "Principal", zh: "本金", amount: firstPrin },
+    { en: "Interest", zh: "利息", amount: firstInt },
+  ];
+  const whole = [
+    { en: "Total Principal", zh: "总本金", amount: loan },
+    { en: "Total Interest", zh: "总利息", amount: totalInt },
+    { en: "Total Repayment", zh: "总还款额", amount: loan + totalInt },
+  ];
+  const ext = [];
+  let saved = 0;
+  if (hasExtra && plan && base) {
+    saved = totalInt - plan.interest;
+    if (extra) ext.push({ en: "Extra Every Month", zh: "每月额外还款", amount: extra });
+    if (lump) ext.push({ en: "One-time Lump Sum", zh: "一次性还款", note: `(start of year ${lumpYear})`, noteZh: `(第${lumpYear}年初)`, amount: lump });
+    const y1Base = base.years[0] ? base.years[0].principal : 0, y1Plan = plan.years[0] ? plan.years[0].principal : 0;
+    ext.push({ en: "Principal Paid in Year 1", zh: "第一年还的本金", note: `(RM${fmt(y1Base)} without extra)`, noteZh: `(没有额外还款：RM${fmt(y1Base)})`, amount: y1Plan });
+    ext.push({ en: "New Loan Period", zh: "新还款期", text: ym(plan.months), textZh: ym(plan.months, true) });
+    ext.push({ en: "Time Saved", zh: "缩短时间", text: ym(base.months - plan.months), textZh: ym(base.months - plan.months, true) });
+    ext.push({ en: "Total Interest with Extra", zh: "额外还款后的总利息", amount: plan.interest });
+  }
+
+  const rows = ls => ls.map(l => lineHTML(l, false)).join("");
+  document.getElementById("loanMeta").textContent = today();
+  document.getElementById("loanBody").innerHTML =
+    rows(top) +
+    `<div class="total"><div class="lbl">Monthly Repayment</div><div class="amt">${rm(pay)}</div></div>` +
+    `<div class="sect">First month</div>` + splitBar(firstPrin, firstInt, "First month") + rows(first) +
+    `<div class="sect">Whole loan (${+tenure.toFixed(1)} years)</div>` + splitBar(loan, totalInt, "Whole loan") + rows(whole) +
+    (ext.length ? `<div class="sect">With extra repayment</div>` + rows(ext) +
+      `<div class="total"><div class="lbl">Interest Saved</div><div class="amt">${rm(saved)}</div></div>` : "") +
+    (pay && !plan ? `<div class="warnbox">The installment does not cover the interest. Check the rate and tenure.</div>` : "") +
+    `<p class="foot">Estimate only. Actual installment depends on the bank's rate and terms.</p>`;
+
+  // Yearly schedule (with the extra repayment when one is entered)
+  const sched = plan ? plan.years : [];
+  document.getElementById("loanSchedBody").innerHTML = sched.length
+    ? `<p class="hint">${hasExtra ? "With your extra repayment." : "Standard installment, no extra repayment."}</p>
+       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>` +
+      sched.map((y, i) => `<tr><td>${i + 1}</td><td>${fmt(y.principal)}</td><td>${fmt(y.interest)}</td><td>${fmt(y.balance)}</td></tr>`).join("") +
+      `</tbody></table></div>`
+    : `<p class="hint">Enter a loan amount, rate and tenure to see the schedule.</p>`;
+
+  const t = (l, zh) => (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + ((zh && l.textZh) || l.text || rmText(l.amount));
+  const pct = (a, b) => (a + b ? Math.round(a / (a + b) * 100) : 0);
+  const build = zh => [
+    zh ? "*房屋贷款还款*" : "*Home Loan Repayment*", "",
+    ...top.map(l => t(l, zh)),
+    zh ? `*每月还款：${rmText(pay)}*` : `*Monthly Repayment: ${rmText(pay)}*`, "",
+    zh ? `*第一个月*（本金 ${pct(firstPrin, firstInt)}%，利息 ${100 - pct(firstPrin, firstInt)}%）` : `*First month* (principal ${pct(firstPrin, firstInt)}%, interest ${100 - pct(firstPrin, firstInt)}%)`,
+    ...first.map(l => t(l, zh)), "",
+    zh ? `*整个贷款期*（本金 ${pct(loan, totalInt)}%，利息 ${100 - pct(loan, totalInt)}%）` : `*Whole loan* (principal ${pct(loan, totalInt)}%, interest ${100 - pct(loan, totalInt)}%)`,
+    ...whole.map(l => t(l, zh)),
+    ...(ext.length ? ["", zh ? "*额外还款*" : "*With extra repayment*", ...ext.map(l => t(l, zh)), zh ? `*节省利息：${rmText(saved)}*` : `*Interest Saved: ${rmText(saved)}*`] : []),
+    "", zh ? "以上仅供参考，实际月供以银行利率及条款为准。" : "Estimate only. Actual installment depends on the bank's rate and terms.",
+  ].join("\n");
+  loanText.en = build(false);
+  loanText.zh = build(true);
+}
+
 /* ---------- wiring ---------- */
 function copy(text, toastId, anchor) {
   const toast = document.getElementById(toastId);
@@ -934,6 +1096,7 @@ function setTab(t, persist = true) {
   document.getElementById("view-stamp").hidden = t !== "stamp";
   document.getElementById("view-rpgt").hidden = t !== "rpgt";
   document.getElementById("view-yield").hidden = t !== "yield";
+  document.getElementById("view-loan").hidden = t !== "loan";
   if (persist) save();
 }
 
@@ -944,6 +1107,7 @@ document.getElementById("rentForm").addEventListener("input", () => { calcRent()
 document.getElementById("stampForm").addEventListener("input", () => { calcStamp(); save(); });
 document.getElementById("rpgtForm").addEventListener("input", () => { calcRpgt(); save(); });
 document.getElementById("yieldForm").addEventListener("input", () => { calcYield(); save(); });
+document.getElementById("loanForm").addEventListener("input", () => { calcLoan(); save(); });
 document.querySelectorAll("form").forEach(f => f.addEventListener("submit", e => e.preventDefault()));
 document.querySelectorAll("input.money").forEach(el => el.addEventListener("blur", () => {
   const v = parseFloat(el.value.replace(/[,\s]/g, ""));
@@ -959,6 +1123,8 @@ document.getElementById("copyRpgtEn").addEventListener("click", e => copy(rpgtTe
 document.getElementById("copyRpgtZh").addEventListener("click", e => copy(rpgtText.zh, "rpgtToast", e.currentTarget));
 document.getElementById("copyYieldEn").addEventListener("click", e => copy(yieldText.en, "yieldToast", e.currentTarget));
 document.getElementById("copyYieldZh").addEventListener("click", e => copy(yieldText.zh, "yieldToast", e.currentTarget));
+document.getElementById("copyLoanEn").addEventListener("click", e => copy(loanText.en, "loanToast", e.currentTarget));
+document.getElementById("copyLoanZh").addEventListener("click", e => copy(loanText.zh, "loanToast", e.currentTarget));
 /* Download JPG: render the quotation slip to a canvas and offer it through the viewer's save prompt */
 let downloads = null;
 async function saveJpg(paperId, btn, toastId, name) {
@@ -982,6 +1148,7 @@ async function saveJpg(paperId, btn, toastId, name) {
 document.getElementById("jpgSale").addEventListener("click", e => saveJpg("salePaper", e.currentTarget, "saleToast", val("s-client")));
 document.getElementById("jpgRent").addEventListener("click", e => saveJpg("rentPaper", e.currentTarget, "rentToast", val("r-client")));
 document.getElementById("jpgStamp").addEventListener("click", e => saveJpg("stampPaper", e.currentTarget, "stampToast", "Stamp Duty"));
+document.getElementById("jpgLoan").addEventListener("click", e => saveJpg("loanPaper", e.currentTarget, "loanToast", "Home Loan"));
 document.getElementById("jpgYield").addEventListener("click", e => saveJpg("yieldPaper", e.currentTarget, "yieldToast", "Investment"));
 document.getElementById("jpgRpgt").addEventListener("click", e => saveJpg("rpgtPaper", e.currentTarget, "rpgtToast", "RPGT"));
 (async () => {
@@ -996,7 +1163,7 @@ document.getElementById("jpgRpgt").addEventListener("click", e => saveJpg("rpgtP
       return { status: "saved" };
     },
   };
-  if (downloads && window.html2canvas) document.querySelectorAll("#jpgSale, #jpgRent, #jpgStamp, #jpgRpgt, #jpgYield").forEach(b => b.hidden = false);
+  if (downloads && window.html2canvas) document.querySelectorAll("#jpgSale, #jpgRent, #jpgStamp, #jpgRpgt, #jpgYield, #jpgLoan").forEach(b => b.hidden = false);
 })();
 
 restore();
@@ -1005,6 +1172,7 @@ calcRent();
 calcStamp();
 calcRpgt();
 calcYield();
+calcLoan();
 </script>
 
 </body>

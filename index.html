@@ -114,6 +114,8 @@ label.f small { font-weight: 500; color: var(--text-3); }
 .tbl th { position: sticky; top: 0; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; text-align: right; padding: 8px 10px; }
 .tbl td { text-align: right; padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
 .tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl .sub-y { color: var(--text-3); font-size: 12px; }
+.sched-seg { margin-top: 10px; max-width: 260px; }
 .toast { font-size: 13px; color: var(--brand-ink); align-self: center; }
 textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 @media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } .slip-body, .slip-head, .actions { padding-left: 14px; padding-right: 14px; } }
@@ -412,7 +414,11 @@ textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); colo
         <span class="toast" id="loanToast" role="status"></span>
       </div>
       <details class="sched" id="loanSched">
-        <summary>Yearly repayment schedule</summary>
+        <summary>Repayment schedule</summary>
+        <div class="seg sched-seg" role="group" aria-label="Schedule view">
+          <button type="button" data-sched="year" aria-pressed="true">By year</button>
+          <button type="button" data-sched="month" aria-pressed="false">By month</button>
+        </div>
         <div id="loanSchedBody"></div>
       </details>
     </div>
@@ -947,21 +953,23 @@ let loanText = { en: "", zh: "" };
 // Month-by-month repayment. Extra payments reduce principal; the installment stays the same.
 function amortize(loan, r, pay, extra, lump, lumpMonth) {
   let bal = loan, m = 0, interestTotal = 0;
-  const years = [];
+  const years = [], list = [];
   while (bal > 0.005 && m < 1200) {
     const y = Math.floor(m / 12);
     if (!years[y]) years[y] = { principal: 0, interest: 0, balance: 0 };
-    if (lump && m === lumpMonth) { const l = Math.min(lump, bal); bal -= l; years[y].principal += l; years[y].balance = Math.max(0, bal); }
-    if (bal <= 0.005) break;
+    let lumpPaid = 0;
+    if (lump && m === lumpMonth) { lumpPaid = Math.min(lump, bal); bal -= lumpPaid; years[y].principal += lumpPaid; years[y].balance = Math.max(0, bal); }
+    if (bal <= 0.005) { list.push({ principal: 0, interest: 0, lump: lumpPaid, balance: 0 }); break; }
     const interest = bal * r;
     const principal = Math.min(bal, pay + extra - interest);
     if (principal <= 0) return null; // installment does not cover interest
     bal -= principal;
     interestTotal += interest;
     years[y].principal += principal; years[y].interest += interest; years[y].balance = Math.max(0, bal);
+    list.push({ principal, interest, lump: lumpPaid, balance: Math.max(0, bal) });
     m++;
   }
-  return { months: m, interest: interestTotal, years };
+  return { months: m, interest: interestTotal, years, list };
 }
 const ym = (m, zh) => { const y = Math.floor(m / 12), mm = m % 12; return zh ? `${y}年${mm ? mm + "个月" : ""}` : `${y} yr${mm ? " " + mm + " mth" : ""}`; };
 
@@ -971,6 +979,8 @@ function splitBar(p, i, label) {
   return `<div class="split" role="img" aria-label="${esc(label)}: principal ${pp}%, interest ${ip}%">${seg("p", "Principal", pp)}${seg("i", "Interest", ip)}</div>`;
 }
 
+const pct2 = (a, b) => (a + b ? Math.round(a / (a + b) * 100) : 0);
+let schedMode = "year";
 function calcLoan() {
   const loan = num("h-loan"), rate = num("h-rate"), tenure = num("h-tenure");
   const extra = num("h-extra"), lump = num("h-lump");
@@ -1003,6 +1013,16 @@ function calcLoan() {
     saved = totalInt - plan.interest;
     if (extra) ext.push({ en: "Extra Every Month", zh: "每月额外还款", amount: extra });
     if (lump) ext.push({ en: "One-time Lump Sum", zh: "一次性还款", note: `(start of year ${lumpYear})`, noteZh: `(第${lumpYear}年初)`, amount: lump });
+    const f = plan.list.find(x => x.interest > 0) || plan.list[0];
+    if (f && extra) {
+      const fp = pct2(f.principal, f.interest);
+      ext.push({ sect: "First month with extra", sectZh: "有额外还款的第一个月", pctEn: `principal ${fp}%, interest ${100 - fp}%`, pctZh: `本金 ${fp}%，利息 ${100 - fp}%` });
+      ext.push({ bar: [f.principal, f.interest] });
+      ext.push({ en: "Monthly Payment", zh: "每月还款", note: `(RM${fmt(pay)} + RM${fmt(extra)} extra)`, noteZh: `(RM${fmt(pay)} + 额外 RM${fmt(extra)})`, amount: f.principal + f.interest });
+      ext.push({ en: "Principal", zh: "本金", note: `(RM${fmt(f.principal - firstPrin)} more than without extra)`, noteZh: `(比没有额外还款多 RM${fmt(f.principal - firstPrin)})`, amount: f.principal });
+      ext.push({ en: "Interest", zh: "利息", amount: f.interest });
+      ext.push({ sect: "Savings", sectZh: "节省" });
+    }
     const y1Base = base.years[0] ? base.years[0].principal : 0, y1Plan = plan.years[0] ? plan.years[0].principal : 0;
     ext.push({ en: "Principal Paid in Year 1", zh: "第一年还的本金", note: `(RM${fmt(y1Base)} without extra)`, noteZh: `(没有额外还款：RM${fmt(y1Base)})`, amount: y1Plan });
     ext.push({ en: "New Loan Period", zh: "新还款期", text: ym(plan.months), textZh: ym(plan.months, true) });
@@ -1010,7 +1030,7 @@ function calcLoan() {
     ext.push({ en: "Total Interest with Extra", zh: "额外还款后的总利息", amount: plan.interest });
   }
 
-  const rows = ls => ls.map(l => lineHTML(l, false)).join("");
+  const rows = ls => ls.map(l => l.sect ? `<div class="sect">${esc(l.sect)}</div>` : l.bar ? splitBar(l.bar[0], l.bar[1], "First month with extra") : lineHTML(l, false)).join("");
   document.getElementById("loanMeta").textContent = today();
   document.getElementById("loanBody").innerHTML =
     rows(top) +
@@ -1022,16 +1042,24 @@ function calcLoan() {
     (pay && !plan ? `<div class="warnbox">The installment does not cover the interest. Check the rate and tenure.</div>` : "") +
     `<p class="foot">Estimate only. Actual installment depends on the bank's rate and terms.</p>`;
 
-  // Yearly schedule (with the extra repayment when one is entered)
-  const sched = plan ? plan.years : [];
-  document.getElementById("loanSchedBody").innerHTML = sched.length
-    ? `<p class="hint">${hasExtra ? "With your extra repayment." : "Standard installment, no extra repayment."}</p>
-       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>` +
-      sched.map((y, i) => `<tr><td>${i + 1}</td><td>${fmt(y.principal)}</td><td>${fmt(y.interest)}</td><td>${fmt(y.balance)}</td></tr>`).join("") +
-      `</tbody></table></div>`
+  // Repayment schedule by year or by month (with the extra repayment when one is entered)
+  document.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sched === schedMode)));
+  const note = `<p class="hint">${hasExtra ? "With your extra repayment." : "Standard installment, no extra repayment."}</p>`;
+  let table = "";
+  if (plan && schedMode === "month") {
+    table = `<table class="tbl"><thead><tr><th>Month</th><th>Payment</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>` +
+      plan.list.map((x, i) => `<tr><td>${i + 1}<span class="sub-y"> (yr ${Math.floor(i / 12) + 1})</span></td><td>${fmt(x.principal + x.interest + x.lump)}</td><td>${fmt(x.principal + x.lump)}${x.lump ? " *" : ""}</td><td>${fmt(x.interest)}</td><td>${fmt(x.balance)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  } else if (plan) {
+    table = `<table class="tbl"><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>` +
+      plan.years.map((y, i) => `<tr><td>${i + 1}</td><td>${fmt(y.principal)}</td><td>${fmt(y.interest)}</td><td>${fmt(y.balance)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+  document.getElementById("loanSchedBody").innerHTML = table
+    ? note + `<div class="tbl-wrap">${table}</div>` + (lump && schedMode === "month" ? `<p class="hint">* includes the one-time lump sum.</p>` : "")
     : `<p class="hint">Enter a loan amount, rate and tenure to see the schedule.</p>`;
 
-  const t = (l, zh) => (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + ((zh && l.textZh) || l.text || rmText(l.amount));
+  const t = (l, zh) => l.sect ? `\n*${zh ? l.sectZh : l.sect}*${l.pctEn ? (zh ? `（${l.pctZh}）` : ` (${l.pctEn})`) : ""}` : (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + ((zh && l.textZh) || l.text || rmText(l.amount));
   const pct = (a, b) => (a + b ? Math.round(a / (a + b) * 100) : 0);
   const build = zh => [
     zh ? "*房屋贷款还款*" : "*Home Loan Repayment*", "",
@@ -1041,7 +1069,7 @@ function calcLoan() {
     ...first.map(l => t(l, zh)), "",
     zh ? `*整个贷款期*（本金 ${pct(loan, totalInt)}%，利息 ${100 - pct(loan, totalInt)}%）` : `*Whole loan* (principal ${pct(loan, totalInt)}%, interest ${100 - pct(loan, totalInt)}%)`,
     ...whole.map(l => t(l, zh)),
-    ...(ext.length ? ["", zh ? "*额外还款*" : "*With extra repayment*", ...ext.map(l => t(l, zh)), zh ? `*节省利息：${rmText(saved)}*` : `*Interest Saved: ${rmText(saved)}*`] : []),
+    ...(ext.length ? ["", zh ? "*额外还款*" : "*With extra repayment*", ...ext.filter(l => !l.bar).map(l => t(l, zh)), zh ? `*节省利息：${rmText(saved)}*` : `*Interest Saved: ${rmText(saved)}*`] : []),
     "", zh ? "以上仅供参考，实际月供以银行利率及条款为准。" : "Estimate only. Actual installment depends on the bank's rate and terms.",
   ].join("\n");
   loanText.en = build(false);
@@ -1108,6 +1136,7 @@ document.getElementById("stampForm").addEventListener("input", () => { calcStamp
 document.getElementById("rpgtForm").addEventListener("input", () => { calcRpgt(); save(); });
 document.getElementById("yieldForm").addEventListener("input", () => { calcYield(); save(); });
 document.getElementById("loanForm").addEventListener("input", () => { calcLoan(); save(); });
+document.querySelectorAll("[data-sched]").forEach(b => b.addEventListener("click", () => { schedMode = b.dataset.sched; calcLoan(); }));
 document.querySelectorAll("form").forEach(f => f.addEventListener("submit", e => e.preventDefault()));
 document.querySelectorAll("input.money").forEach(el => el.addEventListener("blur", () => {
   const v = parseFloat(el.value.replace(/[,\s]/g, ""));

@@ -116,6 +116,13 @@ label.f small { font-weight: 500; color: var(--text-3); }
 .tbl th:first-child, .tbl td:first-child { text-align: left; }
 .tbl .sub-y { color: var(--text-3); font-size: 12px; }
 .sched-seg { margin-top: 10px; max-width: 260px; }
+.loan-hero { margin-top: 10px; padding: 16px 18px; }
+.loan-hero .amt { font-size: clamp(22px, 5vw, 28px); }
+.loan-sub { display: block; font: 500 13px var(--font); color: var(--text-2); margin-top: 2px; }
+.cmp-wrap { max-height: none; margin-top: 8px; }
+.cmp td:first-child { white-space: normal; color: var(--ink); }
+.cmp th:first-child { background: var(--brand-soft); }
+.cmp td b { color: var(--brand-ink); }
 .toast { font-size: 13px; color: var(--brand-ink); align-self: center; }
 textarea.fallback { width: 100%; min-height: 160px; font: 13px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 @media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } .slip-body, .slip-head, .actions { padding-left: 14px; padding-right: 14px; } }
@@ -992,53 +999,41 @@ function calcLoan() {
   const totalInt = base ? base.interest : 0;
   const hasExtra = pay > 0 && (extra > 0 || lump > 0);
   const plan = hasExtra ? amortize(loan, r, pay, extra, lump, (lumpYear - 1) * 12) : base;
+  const yrs = `${+tenure.toFixed(1)} years`, yrsZh = `${+tenure.toFixed(1)}年`;
+  const summary = `RM${fmt(loan)} loan at ${+rate.toFixed(2)}% for ${yrs}`;
+  const summaryZh = `贷款 RM${fmt(loan)}，利率 ${+rate.toFixed(2)}%，${yrsZh}`;
 
-  const top = [
-    { en: "Loan Amount", zh: "贷款数目", amount: loan },
-    { en: "Interest Rate", zh: "利率", text: `${+rate.toFixed(2)}% p.a.`, textZh: `每年 ${+rate.toFixed(2)}%` },
-    { en: "Loan Tenure", zh: "贷款年限", text: `${+tenure.toFixed(1)} years`, textZh: `${+tenure.toFixed(1)} 年` },
-  ];
-  const first = [
-    { en: "Principal", zh: "本金", amount: firstPrin },
-    { en: "Interest", zh: "利息", amount: firstInt },
-  ];
-  const whole = [
-    { en: "Total Principal", zh: "总本金", amount: loan },
-    { en: "Total Interest", zh: "总利息", amount: totalInt },
-    { en: "Total Repayment", zh: "总还款额", amount: loan + totalInt },
-  ];
-  const ext = [];
-  let saved = 0;
+  // Comparison when there is an extra repayment
+  let cmp = null, saved = 0, timeSaved = 0;
   if (hasExtra && plan && base) {
-    saved = totalInt - plan.interest;
-    if (extra) ext.push({ en: "Extra Every Month", zh: "每月额外还款", amount: extra });
-    if (lump) ext.push({ en: "One-time Lump Sum", zh: "一次性还款", note: `(start of year ${lumpYear})`, noteZh: `(第${lumpYear}年初)`, amount: lump });
     const f = plan.list.find(x => x.interest > 0) || plan.list[0];
-    if (f && extra) {
-      const fp = pct2(f.principal, f.interest);
-      ext.push({ sect: "First month with extra", sectZh: "有额外还款的第一个月", pctEn: `principal ${fp}%, interest ${100 - fp}%`, pctZh: `本金 ${fp}%，利息 ${100 - fp}%` });
-      ext.push({ bar: [f.principal, f.interest] });
-      ext.push({ en: "Monthly Payment", zh: "每月还款", note: `(RM${fmt(pay)} + RM${fmt(extra)} extra)`, noteZh: `(RM${fmt(pay)} + 额外 RM${fmt(extra)})`, amount: f.principal + f.interest });
-      ext.push({ en: "Principal", zh: "本金", note: `(RM${fmt(f.principal - firstPrin)} more than without extra)`, noteZh: `(比没有额外还款多 RM${fmt(f.principal - firstPrin)})`, amount: f.principal });
-      ext.push({ en: "Interest", zh: "利息", amount: f.interest });
-      ext.push({ sect: "Savings", sectZh: "节省" });
-    }
-    const y1Base = base.years[0] ? base.years[0].principal : 0, y1Plan = plan.years[0] ? plan.years[0].principal : 0;
-    ext.push({ en: "Principal Paid in Year 1", zh: "第一年还的本金", note: `(RM${fmt(y1Base)} without extra)`, noteZh: `(没有额外还款：RM${fmt(y1Base)})`, amount: y1Plan });
-    ext.push({ en: "New Loan Period", zh: "新还款期", text: ym(plan.months), textZh: ym(plan.months, true) });
-    ext.push({ en: "Time Saved", zh: "缩短时间", text: ym(base.months - plan.months), textZh: ym(base.months - plan.months, true) });
-    ext.push({ en: "Total Interest with Extra", zh: "额外还款后的总利息", amount: plan.interest });
+    saved = totalInt - plan.interest;
+    timeSaved = base.months - plan.months;
+    cmp = [
+      { en: "Monthly payment", zh: "每月还款", a: rmText(pay), b: rmText(pay + extra) },
+      { en: "Principal (1st month)", zh: "本金（第1个月）", a: rmText(firstPrin), b: rmText(f.principal) },
+      { en: "Interest (1st month)", zh: "利息（第1个月）", a: rmText(firstInt), b: rmText(f.interest) },
+      { en: "Loan finishes in", zh: "还清时间", a: ym(base.months), b: ym(plan.months), aZh: ym(base.months, true), bZh: ym(plan.months, true) },
+      { en: "Total interest", zh: "总利息", a: rmText(totalInt), b: rmText(plan.interest) },
+    ].filter((c, i) => extra > 0 || i > 2); // lump sum only: monthly rows are unchanged
   }
+  const extraDesc = [extra ? `RM${fmt(extra)} extra every month` : "", lump ? `RM${fmt(lump)} lump sum in year ${lumpYear}` : ""].filter(Boolean).join(" and ");
+  const extraDescZh = [extra ? `每月多还 RM${fmt(extra)}` : "", lump ? `第${lumpYear}年一次性还 RM${fmt(lump)}` : ""].filter(Boolean).join("，");
 
-  const rows = ls => ls.map(l => l.sect ? `<div class="sect">${esc(l.sect)}</div>` : l.bar ? splitBar(l.bar[0], l.bar[1], "First month with extra") : lineHTML(l, false)).join("");
   document.getElementById("loanMeta").textContent = today();
   document.getElementById("loanBody").innerHTML =
-    rows(top) +
-    `<div class="total"><div class="lbl">Monthly Repayment</div><div class="amt">${rm(pay)}</div></div>` +
-    `<div class="sect">First month</div>` + splitBar(firstPrin, firstInt, "First month") + rows(first) +
-    `<div class="sect">Whole loan (${+tenure.toFixed(1)} years)</div>` + splitBar(loan, totalInt, "Whole loan") + rows(whole) +
-    (ext.length ? `<div class="sect">With extra repayment</div>` + rows(ext) +
-      `<div class="total"><div class="lbl">Interest Saved</div><div class="amt">${rm(saved)}</div></div>` : "") +
+    `<div class="total loan-hero"><div class="lbl">Monthly Repayment<span class="loan-sub">${esc(summary)}</span></div><div class="amt">${rm(pay)}</div></div>` +
+    `<div class="sect">Where your first payment goes</div>` + splitBar(firstPrin, firstInt, "First payment") +
+    lineHTML({ en: "Principal", note: "(reduces your loan)", amount: firstPrin }, false) +
+    lineHTML({ en: "Interest", note: "(paid to the bank)", amount: firstInt }, false) +
+    `<div class="sect">Over ${esc(yrs)}</div>` +
+    lineHTML({ en: "Total Interest", amount: totalInt }, false) +
+    lineHTML({ en: "Total Repayment", note: "(loan + interest)", amount: loan + totalInt }, false) +
+    (cmp ? `<div class="sect">With ${esc(extraDesc)}</div>` +
+      `<div class="tbl-wrap cmp-wrap"><table class="tbl cmp"><thead><tr><th></th><th>Without extra</th><th>With extra</th></tr></thead><tbody>` +
+      cmp.map(c => `<tr><td>${esc(c.en)}</td><td>${esc(c.a)}</td><td><b>${esc(c.b)}</b></td></tr>`).join("") +
+      `</tbody></table></div>` +
+      `<div class="total"><div class="lbl">You Save<span class="loan-sub">and finish ${esc(ym(timeSaved))} earlier</span></div><div class="amt">${rm(saved)}</div></div>` : "") +
     (pay && !plan ? `<div class="warnbox">The installment does not cover the interest. Check the rate and tenure.</div>` : "") +
     `<p class="foot">Estimate only. Actual installment depends on the bank's rate and terms.</p>`;
 
@@ -1059,21 +1054,26 @@ function calcLoan() {
     ? note + `<div class="tbl-wrap">${table}</div>` + (lump && schedMode === "month" ? `<p class="hint">* includes the one-time lump sum.</p>` : "")
     : `<p class="hint">Enter a loan amount, rate and tenure to see the schedule.</p>`;
 
-  const t = (l, zh) => l.sect ? `\n*${zh ? l.sectZh : l.sect}*${l.pctEn ? (zh ? `（${l.pctZh}）` : ` (${l.pctEn})`) : ""}` : (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + ((zh && l.textZh) || l.text || rmText(l.amount));
-  const pct = (a, b) => (a + b ? Math.round(a / (a + b) * 100) : 0);
-  const build = zh => [
-    zh ? "*房屋贷款还款*" : "*Home Loan Repayment*", "",
-    ...top.map(l => t(l, zh)),
-    zh ? `*每月还款：${rmText(pay)}*` : `*Monthly Repayment: ${rmText(pay)}*`, "",
-    zh ? `*第一个月*（本金 ${pct(firstPrin, firstInt)}%，利息 ${100 - pct(firstPrin, firstInt)}%）` : `*First month* (principal ${pct(firstPrin, firstInt)}%, interest ${100 - pct(firstPrin, firstInt)}%)`,
-    ...first.map(l => t(l, zh)), "",
-    zh ? `*整个贷款期*（本金 ${pct(loan, totalInt)}%，利息 ${100 - pct(loan, totalInt)}%）` : `*Whole loan* (principal ${pct(loan, totalInt)}%, interest ${100 - pct(loan, totalInt)}%)`,
-    ...whole.map(l => t(l, zh)),
-    ...(ext.length ? ["", zh ? "*额外还款*" : "*With extra repayment*", ...ext.filter(l => !l.bar).map(l => t(l, zh)), zh ? `*节省利息：${rmText(saved)}*` : `*Interest Saved: ${rmText(saved)}*`] : []),
-    "", zh ? "以上仅供参考，实际月供以银行利率及条款为准。" : "Estimate only. Actual installment depends on the bank's rate and terms.",
+  // Copy text
+  const fp = pct2(firstPrin, firstInt);
+  loanText.en = [
+    "*Home Loan Repayment*", summary, "",
+    `*Monthly Repayment: ${rmText(pay)}*`, "",
+    `First payment: principal ${rmText(firstPrin)} (${fp}%), interest ${rmText(firstInt)} (${100 - fp}%)`,
+    `Total interest over ${yrs}: ${rmText(totalInt)}`,
+    `Total repayment: ${rmText(loan + totalInt)}`,
+    ...(cmp ? ["", `*With ${extraDesc}*`, ...cmp.map(c => `${c.en}: ${c.a} → ${c.b}`), `*You save ${rmText(saved)} interest and finish ${ym(timeSaved)} earlier*`] : []),
+    "", "Estimate only. Actual installment depends on the bank's rate and terms.",
   ].join("\n");
-  loanText.en = build(false);
-  loanText.zh = build(true);
+  loanText.zh = [
+    "*房屋贷款还款*", summaryZh, "",
+    `*每月还款：${rmText(pay)}*`, "",
+    `第一期还款：本金 ${rmText(firstPrin)}（${fp}%），利息 ${rmText(firstInt)}（${100 - fp}%）`,
+    `${yrsZh}总利息：${rmText(totalInt)}`,
+    `总还款额：${rmText(loan + totalInt)}`,
+    ...(cmp ? ["", `*${extraDescZh}*`, ...cmp.map(c => `${c.zh}：${c.aZh || c.a} → ${c.bZh || c.b}`), `*节省利息 ${rmText(saved)}，提早 ${ym(timeSaved, true)} 还清*`] : []),
+    "", "以上仅供参考，实际月供以银行利率及条款为准。",
+  ].join("\n");
 }
 
 /* ---------- wiring ---------- */

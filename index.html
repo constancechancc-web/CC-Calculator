@@ -593,7 +593,7 @@ function calcSale() {
     top.map(l => lineHTML(l, showCn)).join("") +
     `<div class="sect">Amount to be prepared</div>` +
     prep.map(l => lineHTML(l, showCn)).join("") +
-    `<div class="total"><div class="lbl">Total (RM)</div><div class="amt">${rm(total)}<span class="pm">+/-</span></div></div>` +
+    `<div class="total"><div class="lbl">Total</div><div class="amt">${rm(total)}<span class="pm">+/-</span></div></div>` +
     warnings.map(w => `<div class="warnbox">${esc(w.en)}</div>`).join("") +
     `<p class="foot">Fees are for individuals only. This is an estimate and may vary with further information.</p>`;
 
@@ -608,7 +608,7 @@ function calcSale() {
     "*Amount to be prepared*",
     ...prep.map(l => lineText(l, "en")),
     "",
-    `*Total (RM): ${rmText(total)} +/-*`,
+    `*Total: ${rmText(total)} +/-*`,
     ...warnings.map(w => "Note: " + w.en),
     "",
     "Fees are for individuals only. This is an estimate and may vary with further information.",
@@ -625,7 +625,7 @@ function calcSale() {
     "*需准备的金额*",
     ...prep.map(l => lineText(l, "zh")),
     "",
-    `*总额 (RM): ${rmText(total)} +/-*`,
+    `*总额: ${rmText(total)} +/-*`,
     ...warnings.map(w => "注：" + w.zh),
     "",
     "以上费用只适用于个人买家，仅供参考，实际费用可能会根据进一步资料而有所调整。",
@@ -657,7 +657,7 @@ function calcRent() {
     `<div class="li"><div class="lbl"><b>Monthly Rental</b><span class="note">${esc(pkg)}</span></div><div class="amt">${rm(rent)}</div></div>` +
     `<div class="sect">Amount to be prepared</div>` +
     lines.map(l => lineHTML({ en: l.en, cn: l.ms, amount: l.amount }, true)).join("") +
-    `<div class="total"><div class="lbl">Total (RM)</div><div class="amt">${rm(total)}</div></div>` +
+    `<div class="total"><div class="lbl">Total</div><div class="amt">${rm(total)}</div></div>` +
     (noUtility ? `<p class="foot">**TNB &amp; SAJ to be applied under Tenant's name</p>` : "");
 
   // Copy text: monthly rental, the items and the total only; the TNB & SAJ note only for the no-utility-deposit package
@@ -690,12 +690,12 @@ function calcStamp() {
     `<div class="sect">Amount payable</div>` +
     lineHTML({ en: "Stamp Duty", note: `Annual rental ÷ 250, rounded up, × ${years === 1 ? 1 : 3}`, amount: duty }, false) +
     extras.map(l => lineHTML(l, false)).join("") +
-    `<div class="total"><div class="lbl">Total (RM)</div><div class="amt">${rm(total)}</div></div>`;
+    `<div class="total"><div class="lbl">Total</div><div class="amt">${rm(total)}</div></div>`;
 
   stampText.en = ["*Tenancy Stamp Duty*", "",
     `Monthly Rental: ${rmText(rent)}`, `Annual Rental: ${rmText(annual)}`, `Tenancy Period: ${yrs}`, "",
     "*Amount payable*", `Stamp Duty: ${rmText(duty)}`, ...extras.map(l => `${l.en}: ${rmText(l.amount)}`), "",
-    `*Total (RM): ${rmText(total)}*`].filter(x => x !== null).join("\n");
+    `*Total: ${rmText(total)}*`].filter(x => x !== null).join("\n");
 }
 
 /* ---------- RPGT ---------- */

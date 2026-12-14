@@ -804,12 +804,9 @@ function calcRpgt() {
     `<p class="foot">${esc(foot)}</p>`;
 
   const txt = (l, zh) => l.sect ? `\n*${zh ? l.sectZh : l.sect}*` : (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + ((zh && l.textZh) || l.text || rmText(l.amount));
-  rpgtText.en = ["*RPGT Calculation*", `Date: ${today()}`, "",
-    ...lines.map(l => txt(l, false)), "", `*RPGT Payable: ${rmText(tax)}*`, gain <= 0 ? "No chargeable gain, so no RPGT is payable." : null,
+  rpgtText.en = [...lines.map(l => txt(l, false)), "", `*RPGT Payable: ${rmText(tax)}*`, gain <= 0 ? "No chargeable gain, so no RPGT is payable." : null,
     ...after.map(l => txt(l, false)), warn ? "Note: " + warn : null, "", foot].filter(x => x !== null).join("\n");
-  const d = new Date();
-  rpgtText.zh = ["*产业盈利税 (RPGT) 计算*", `日期：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`, "",
-    ...lines.map(l => txt(l, true)), "", `*应缴产业盈利税：${rmText(tax)}*`, gain <= 0 ? "没有应课税收益，无需缴付产业盈利税。" : null,
+  rpgtText.zh = [...lines.map(l => txt(l, true)), "", `*应缴产业盈利税：${rmText(tax)}*`, gain <= 0 ? "没有应课税收益，无需缴付产业盈利税。" : null,
     ...after.map(l => txt(l, true)), warnZh ? "注：" + warnZh : null, "", footZh].filter(x => x !== null).join("\n");
 }
 
@@ -942,10 +939,9 @@ function calcYield() {
 
   const val2 = (l, zh) => l.na ? (zh ? "请向律师确认" : l.na) : l.text || (rmText(l.amount) + (l.pm ? " +/-" : ""));
   const txt = (l, zh) => l.sect ? `\n*${zh ? l.sectZh : l.sect}*` : (zh ? `${l.zh}${l.noteZh ? " " + l.noteZh : ""}：` : `${l.en}${l.note ? " " + l.note : ""}: `) + val2(l, zh);
-  yieldText.en = ["*Investment Analysis*", `Date: ${today()}`, "", ...lines.map(l => txt(l, false)), `*${txt(profitLine, false)}*`,
+  yieldText.en = [...lines.map(l => txt(l, false)), `*${txt(profitLine, false)}*`,
     warn ? "Note: " + warn : null, "", foot].filter(x => x !== null).join("\n");
-  const d = new Date();
-  yieldText.zh = ["*投资分析*", `日期：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`, "", ...lines.map(l => txt(l, true)), `*${txt(profitLine, true)}*`,
+  yieldText.zh = [...lines.map(l => txt(l, true)), `*${txt(profitLine, true)}*`,
     warnZh ? "注：" + warnZh : null, "", footZh].filter(x => x !== null).join("\n");
 }
 

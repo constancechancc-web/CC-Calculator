@@ -598,11 +598,9 @@ function calcSale() {
     `<p class="foot">Fees are for individuals only. This is an estimate and may vary with further information.</p>`;
 
   saleText.en = [
-    "*Quotation*",
     prop ? `Property Address: ${prop}` : null,
     client ? `Client: ${client}` : null,
-    `Date: ${today()}`,
-    "",
+    prop || client ? "" : null,
     ...top.map(l => lineText(l, "en")),
     "",
     "*Amount to be prepared*",
@@ -613,13 +611,10 @@ function calcSale() {
     "",
     "Fees are for individuals only. This is an estimate and may vary with further information.",
   ].filter(x => x !== null).join("\n");
-  const d = new Date();
   saleText.zh = [
-    "*报价单*",
     prop ? `产业地址：${prop}` : null,
     client ? `客户：${client}` : null,
-    `日期：${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`,
-    "",
+    prop || client ? "" : null,
     ...top.map(l => lineText(l, "zh")),
     "",
     "*需准备的金额*",
